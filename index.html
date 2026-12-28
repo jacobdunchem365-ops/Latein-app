@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="de" data-theme="system" data-accent="slate">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" id="themeColorMeta" content="#F7F7F5" />
+  <meta name="description" content="Minimalistische Latein-Vokabel-App mit eigenen HÜ-Bereichen, Foto- & PDF-Import." />
+
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Latein" />
+
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+  <link rel="apple-touch-icon" href="icons/icon.svg" />
+
+  <title>Latein</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- HOME VIEW: Sets / HÜ-Bereiche -->
+    <section id="homeView" class="view">
+      <header class="header">
+        <div class="header-text">
+          <p class="eyebrow" id="homeEyebrow">Vokabeltrainer</p>
+          <h1 class="title">Latein</h1>
+        </div>
+        <button class="icon-btn" id="menuBtn" aria-label="Optionen öffnen">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none"></circle>
+            <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"></circle>
+            <circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none"></circle>
+          </svg>
+        </button>
+      </header>
+
+      <section class="summary-card" aria-label="Lernübersicht">
+        <div class="summary-main">
+          <div class="ring-wrap" aria-hidden="true">
+            <svg class="ring" viewBox="0 0 56 56">
+              <circle class="ring-track" cx="28" cy="28" r="23" />
+              <circle class="ring-progress" id="homeRingProgress" cx="28" cy="28" r="23" />
+            </svg>
+            <span class="ring-label" id="homePercent">0%</span>
+          </div>
+          <div class="summary-copy">
+            <p class="summary-title" id="homeHeadline">Bereit zum Lernen</p>
+            <p class="summary-sub" id="homeStats">Erstelle deinen ersten Bereich</p>
+          </div>
+        </div>
+        <div class="summary-pills">
+          <div class="mini-stat">
+            <span class="mini-stat-value" id="statSets">0</span>
+            <span class="mini-stat-label">Bereiche</span>
+          </div>
+          <div class="mini-stat">
+            <span class="mini-stat-value" id="statWords">0</span>
+            <span class="mini-stat-label">Vokabeln</span>
+          </div>
+          <div class="mini-stat">
+            <span class="mini-stat-value" id="statMastered">0</span>
+            <span class="mini-stat-label">Sicher</span>
+          </div>
+        </div>
+      </section>
+
+      <main>
+        <div class="section-head">
+          <span class="section-label">Deine Bereiche (HÜs / Tests)</span>
+        </div>
+        <ul class="set-list" id="setList"></ul>
+
+        <div class="empty-state" id="homeEmpty" hidden>
+          <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 19.5A2.5 2.5 0 016.5 17H20"></path>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"></path>
+            </svg>
+          </div>
+          <p class="empty-title">Noch keine Bereiche</p>
+          <p class="empty-text">Tippe auf <strong>+</strong> und lege z. B. „HÜ Montag“ oder „Lektion 14“ an.</p>
+        </div>
+      </main>
+
+      <button class="fab" id="addSetBtn" aria-label="Neuen Bereich anlegen">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M12 5v14M5 12h14"></path>
+        </svg>
+      </button>
+    </section>
+
+    <!-- SET DETAIL VIEW -->
+    <section id="setView" class="view" hidden>
+      <header class="detail-header">
+        <button class="icon-btn back-btn" id="backHomeBtn" aria-label="Zurück">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 18l-6-6 6-6"></path>
+          </svg>
+        </button>
+        <div class="detail-title-wrap">
+          <h1 class="detail-title" id="setDetailTitle">HÜ</h1>
+          <p class="detail-sub" id="setDetailSub">0 Vokabeln</p>
+        </div>
+        <button class="icon-btn" id="editSetBtn" aria-label="Bereich bearbeiten">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 20h9"></path>
+            <path d="M16.5 3.5a2.121 2.121 0 113 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+          </svg>
+        </button>
+      </header>
+
+      <div class="action-card">
+        <div class="action-progress-row">
+          <span class="action-progress-text" id="setProgressText">0 von 0 sicher</span>
+          <span class="action-progress-pct" id="setProgressPct">0%</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="setProgressFill" style="width:0%"></div>
+        </div>
+        <div class="study-launch-row three">
+          <button type="button" class="btn-primary" id="startFlashcardsBtn">Karten</button>
+          <button type="button" class="btn-secondary" id="startChoiceBtn">Auswahl</button>
+          <button type="button" class="btn-secondary" id="startQuizBtn">Schreiben</button>
+        </div>
+        <button type="button" class="hard-filter-btn" id="studyHardOnlyBtn" hidden>
+          Nur unsichere lernen (<span id="hardCount">0</span>)
+        </button>
+      </div>
+
+      <div class="section-head">
+        <span class="section-label">Vokabeln in diesem Bereich</span>
+        <button type="button" class="text-btn" id="openImportBtn">+ Hinzufügen</button>
+      </div>
+
+      <ul class="word-list" id="wordList"></ul>
+
+      <div class="empty-state" id="setEmpty" hidden>
+        <p class="empty-title">Noch keine Vokabeln</p>
+        <p class="empty-text">Füge sie einzeln hinzu, mache ein Foto vom Blatt oder lade eine PDF hoch.</p>
+        <button type="button" class="btn-primary" style="margin-top:16px;" id="emptyAddWordsBtn">Vokabeln hinzufügen</button>
+      </div>
+    </section>
+
+    <!-- STUDY VIEW (Flashcards & Quiz) -->
+    <section id="studyView" class="view" hidden>
+      <header class="detail-header">
+        <button class="icon-btn back-btn" id="exitStudyBtn" aria-label="Lernen beenden">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+            <path d="M6 6l12 12M18 6L6 18"></path>
+          </svg>
+        </button>
+        <div class="detail-title-wrap">
+          <h1 class="detail-title" id="studyTitle">Lernen</h1>
+          <p class="detail-sub" id="studyCounter">1 / 10</p>
+        </div>
+        <button class="dir-pill" id="toggleDirBtn" title="Lernrichtung wechseln">LA → DE</button>
+      </header>
+
+      <div class="study-progress-track">
+        <div class="study-progress-fill" id="studyProgressFill" style="width:0%"></div>
+      </div>
+
+      <!-- Flashcard Mode -->
+      <div id="flashcardStage" class="study-stage">
+        <button type="button" class="flashcard-scene" id="flashcardBtn" aria-label="Karte umdrehen">
+          <div class="flashcard-inner" id="flashcardInner">
+            <div class="flashcard-face flashcard-front">
+              <span class="card-side-label" id="cardFrontLabel">Latein</span>
+              <span class="card-word" id="cardFrontWord">amare</span>
+              <span class="card-extra" id="cardFrontExtra"></span>
+              <span class="card-tap-hint">Tippen zum Umdrehen</span>
+            </div>
+            <div class="flashcard-face flashcard-back">
+              <span class="card-side-label" id="cardBackLabel">Deutsch</span>
+              <span class="card-word" id="cardBackWord">lieben</span>
+              <span class="card-extra" id="cardBackExtra"></span>
+            </div>
+          </div>
+        </button>
+
+        <div class="rating-row" id="ratingRow" hidden>
+          <button type="button" class="rate-btn again" data-rate="again">Nochmal</button>
+          <button type="button" class="rate-btn unsure" data-rate="unsure">Unsicher</button>
+          <button type="button" class="rate-btn good" data-rate="good">Kann ich</button>
+        </div>
+      </div>
+
+      <!-- Quiz Typing Mode -->
+      <div id="quizStage" class="study-stage" hidden>
+        <div class="quiz-prompt-card">
+          <span class="card-side-label" id="quizSideLabel">Latein</span>
+          <span class="card-word" id="quizMainWord">amare</span>
+          <span class="card-extra" id="quizExtra"></span>
+        </div>
+
+        <form id="quizForm" class="quiz-form" autocomplete="off">
+          <input type="text" id="quizInput" placeholder="Bedeutung eingeben…" autocomplete="off" autocorrect="off" autocapitalize="none" />
+          <div class="quiz-feedback" id="quizFeedback" hidden></div>
+          <button type="submit" class="btn-primary" id="quizSubmitBtn">Prüfen</button>
+        </form>
+      </div>
+
+      <!-- Multiple Choice Mode -->
+      <div id="choiceStage" class="study-stage" hidden>
+        <div class="quiz-prompt-card">
+          <span class="card-side-label" id="choiceSideLabel">Latein</span>
+          <span class="card-word" id="choiceMainWord">amare</span>
+          <span class="card-extra" id="choiceExtra"></span>
+        </div>
+
+        <div class="choice-list" id="choiceList"></div>
+        <button type="button" class="btn-primary" id="choiceNextBtn" hidden>Weiter</button>
+      </div>
+
+      <!-- Study Complete -->
+      <div id="studyDone" class="study-done" hidden>
+        <div class="done-badge">✓</div>
+        <h2>Runde geschafft</h2>
+        <p id="studyDoneSummary">Alle Vokabeln dieser Runde wurden geübt.</p>
+        <div class="done-actions">
+          <button type="button" class="btn-primary" id="studyRestartBtn">Nochmal üben</button>
+          <button type="button" class="btn-secondary" id="studyBackToSetBtn">Zum Bereich</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Create / Edit Set Sheet -->
+  <div class="overlay" id="setEditorOverlay" hidden>
+    <div class="sheet sheet-compact" role="dialog" aria-modal="true" aria-labelledby="setEditorTitle">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <h2 id="setEditorTitle">Neuer Bereich</h2>
+        <button class="icon-btn" id="closeSetEditorBtn" aria-label="Schließen">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <path d="M6 6l12 12M18 6L6 18"></path>
+          </svg>
+        </button>
+      </div>
+      <form id="setForm" class="form" novalidate>
+        <div class="field">
+          <label for="setNameInput">Name</label>
+          <input type="text" id="setNameInput" placeholder="z. B. HÜ Montag, Lektion 14" maxlength="60" required autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="setNoteInput">Notiz <span class="optional">(optional)</span></label>
+          <input type="text" id="setNoteInput" placeholder="z. B. Bis Freitag lernen" maxlength="80" autocomplete="off" />
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn-danger-ghost" id="deleteSetBtn" hidden>Löschen</button>
+          <button type="submit" class="btn-primary">Speichern</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add / Import Vocab Sheet -->
+  <div class="overlay" id="importOverlay" hidden>
+    <div class="sheet sheet-tall" role="dialog" aria-modal="true" aria-labelledby="importSheetTitle">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <h2 id="importSheetTitle">Vokabeln hinzufügen</h2>
+        <button class="icon-btn" id="closeImportBtn" aria-label="Schließen">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <path d="M6 6l12 12M18 6L6 18"></path>
+          </svg>
+        </button>
+      </div>
+
+      <div class="segmented" id="importTabs" role="tablist">
+        <button type="button" class="seg-btn active" data-tab="scan">Foto / PDF</button>
+        <button type="button" class="seg-btn" data-tab="paste">Liste</button>
+        <button type="button" class="seg-btn" data-tab="manual">Einzeln</button>
+      </div>
+
+      <!-- TAB: Photo / PDF Scan -->
+      <div id="tabScan" class="import-tab">
+        <div class="scan-drop-grid">
+          <button type="button" class="scan-btn" id="cameraScanBtn">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"></path>
+              <circle cx="12" cy="13" r="4"></circle>
+            </svg>
+            <span>Foto machen</span>
+          </button>
+          <button type="button" class="scan-btn" id="fileScanBtn">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"></path>
+              <path d="M14 2v6h6M12 18v-6M9 15l3-3 3 3"></path>
+            </svg>
+            <span>PDF / Bild wählen</span>
+          </button>
+        </div>
+        <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden />
+        <input type="file" id="fileScanInput" accept="image/*,application/pdf,.pdf" hidden />
+
+        <div class="scan-status" id="scanStatus" hidden>
+          <p class="scan-status-text" id="scanStatusText">Analysiere…</p>
+          <div class="progress-track">
+            <div class="progress-fill" id="scanProgressFill" style="width:10%"></div>
+          </div>
+        </div>
+
+        <p class="helper-text">
+          Gedruckte Blätter &amp; PDFs werden direkt im Browser erkannt. Danach kannst du jede erkannte Vokabel vor dem Speichern kurz prüfen.
+        </p>
+
+        <div id="scanPreviewWrap" hidden>
+          <div class="preview-head">
+            <span id="scanPreviewCount">0 Vokabeln erkannt</span>
+            <button type="button" class="text-btn" id="addBlankPreviewBtn">+ Zeile</button>
+          </div>
+          <div class="preview-list" id="scanPreviewList"></div>
+          <button type="button" class="btn-primary" style="width:100%;margin-top:12px;" id="confirmScanBtn">Alle übernehmen</button>
+        </div>
+      </div>
+
+      <!-- TAB: Bulk Paste -->
+      <div id="tabPaste" class="import-tab" hidden>
+        <div class="field">
+          <label for="pasteInput">Vokabelliste einfügen</label>
+          <textarea
+            id="pasteInput"
+            rows="6"
+            placeholder="Eine Vokabel pro Zeile, z. B.:&#10;amare - lieben&#10;aqua, ae f.; Wasser&#10;veni = ich kam"
+          ></textarea>
+        </div>
+        <p class="helper-text" style="margin-top:6px;">
+          Tipp: Mit <strong>iPhone Live Text</strong> oder <strong>Google Lens</strong> kannst du ein Foto in 2 Sekunden als Text kopieren und hier einfügen.
+        </p>
+        <button type="button" class="btn-primary" style="width:100%;margin-top:10px;" id="importPasteBtn">Vokabeln erkennen &amp; prüfen</button>
+      </div>
+
+      <!-- TAB: Manual Single -->
+      <div id="tabManual" class="import-tab" hidden>
+        <form id="manualWordForm" class="form" novalidate>
+          <div class="field">
+            <label for="manualLatinInput">Latein</label>
+            <input type="text" id="manualLatinInput" placeholder="z. B. amare" required autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="manualExtraInput">Stammformen / Genus <span class="optional">(optional)</span></label>
+            <input type="text" id="manualExtraInput" placeholder="z. B. amo, amavi, amatum · oder f." autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="manualGermanInput">Deutsch</label>
+            <input type="text" id="manualGermanInput" placeholder="z. B. lieben" required autocomplete="off" />
+          </div>
+          <button type="submit" class="btn-primary">Speichern &amp; nächste</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Single Word Sheet -->
+  <div class="overlay" id="editWordOverlay" hidden>
+    <div class="sheet sheet-compact" role="dialog" aria-modal="true" aria-labelledby="editWordTitle">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <h2 id="editWordTitle">Vokabel bearbeiten</h2>
+        <button class="icon-btn" id="closeEditWordBtn" aria-label="Schließen">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <path d="M6 6l12 12M18 6L6 18"></path>
+          </svg>
+        </button>
+      </div>
+      <form id="editWordForm" class="form" novalidate>
+        <div class="field">
+          <label for="editLatinInput">Latein</label>
+          <input type="text" id="editLatinInput" required autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="editExtraInput">Stammformen / Genus <span class="optional">(optional)</span></label>
+          <input type="text" id="editExtraInput" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="editGermanInput">Deutsch</label>
+          <input type="text" id="editGermanInput" required autocomplete="off" />
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn-danger-ghost" id="deleteWordBtn">Löschen</button>
+          <button type="submit" class="btn-primary">Speichern</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Menu Sheet -->
+  <div class="overlay" id="menuOverlay" hidden>
+    <div class="sheet sheet-compact" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <h2 id="menuTitle">Optionen</h2>
+        <button class="icon-btn" id="closeMenuBtn" aria-label="Schließen">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <path d="M6 6l12 12M18 6L6 18"></path>
+          </svg>
+        </button>
+      </div>
+
+      <div class="appearance-box">
+        <div class="appearance-group">
+          <span class="appearance-label">Erscheinungsbild</span>
+          <div class="segmented" id="themeSelector" role="radiogroup">
+            <button type="button" class="seg-btn" data-theme="system">Auto</button>
+            <button type="button" class="seg-btn" data-theme="light">Hell</button>
+            <button type="button" class="seg-btn" data-theme="dark">Dunkel</button>
+          </div>
+        </div>
+        <div class="appearance-group">
+          <span class="appearance-label">Akzentfarbe</span>
+          <div class="swatch-row" id="accentSelector" role="radiogroup">
+            <button type="button" class="swatch" data-accent="slate" style="--sw:#3B5B7C" aria-label="Schieferblau"></button>
+            <button type="button" class="swatch" data-accent="sage" style="--sw:#2D6A5B" aria-label="Salbeigrün"></button>
+            <button type="button" class="swatch" data-accent="terracotta" style="--sw:#A65D43" aria-label="Terrakotta"></button>
+            <button type="button" class="swatch" data-accent="mono" style="--sw:#1A1C19" aria-label="Schwarzweiß"></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="menu-list">
+        <button type="button" class="menu-item" id="exportBackupBtn">
+          <span>Backup exportieren (.json)</span>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"></path>
+          </svg>
+        </button>
+        <button type="button" class="menu-item" id="importBackupBtn">
+          <span>Backup importieren</span>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 15V3m0 0L8 7m4-4l4 4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"></path>
+          </svg>
+        </button>
+        <input type="file" id="backupFileInput" accept="application/json,.json" hidden />
+      </div>
+      <p class="menu-footnote">Alle Vokabeln &amp; HÜ-Bereiche bleiben lokal auf deinem Gerät.</p>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden>
+    <span id="toastMessage"></span>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
