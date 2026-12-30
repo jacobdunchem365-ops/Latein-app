@@ -436,64 +436,102 @@
     showToast('Bereich gelöscht');
   }
 
+  // Clean common OCR artifacts before parsing
+  function normalizeOCRText(raw) {
+    return String(raw || '')
+      .replace(/\r/g, '\n')
+      .replace(/[\u00A0\u2007\u202F]/g, ' ')
+      .replace(/[«»„“”]/g, '"')
+      .replace(/[•▪◦●■□▸►]/g, '')
+      .replace(/[—–―]/g, '–')
+      .replace(/\u00AD/g, '') // soft hyphen
+      .replace(/([a-zA-ZäöüÄÖÜß])-\n([a-zäöüß])/g, '$1$2') // join hyphenated line breaks
+      .replace(/[ \t]+\n/g, '\n');
+  }
+
+  // Detect smart boundary between Latin (with optional Stammformen/Genus) and German
+  function splitLatinGermanSmart(line) {
+    // 1. Explicit column / delimiter separators
+    if (line.includes('\t')) {
+      const parts = line.split('\t').map((p) => p.trim()).filter(Boolean);
+      if (parts.length >= 2) return [parts[0], parts.slice(1).join(', ')];
+    }
+    if (line.includes('|')) {
+      const parts = line.split('|').map((p) => p.trim()).filter(Boolean);
+      if (parts.length >= 2) return [parts[0], parts.slice(1).join(', ')];
+    }
+    if (line.includes(';')) {
+      const parts = line.split(';').map((p) => p.trim()).filter(Boolean);
+      if (parts.length >= 2) return [parts[0], parts.slice(1).join('; ')];
+    }
+    if (/\s+[-–=]\s+/.test(line)) {
+      const parts = line.split(/\s+[-–=]\s+/);
+      if (parts.length >= 2 && parts[0].trim() && parts.slice(1).join(' - ').trim()) {
+        return [parts[0].trim(), parts.slice(1).join(' - ').trim()];
+      }
+    }
+    if (/\s{2,}/.test(line)) {
+      const parts = line.split(/\s{2,}/).map((p) => p.trim()).filter(Boolean);
+      if (parts.length >= 2) return [parts[0], parts.slice(1).join(', ')];
+    }
+
+    // 2. Right after Latin grammar markers (genus, part of speech, case hint)
+    const grammarRegex = /^(.+?(?:\(\s*\+\s*(?:Gen|Dat|Akk|Abl)\.?\s*\)|\b(?:m|f|n|Pl|Sg|Adv|Präp|Konj|Adj|Pron|Num|Interj)\.?))\s+(.+)$/i;
+    const gm = line.match(grammarRegex);
+    if (gm && gm[1].trim().length >= 2 && gm[2].trim().length >= 2) {
+      return [gm[1].trim(), gm[2].trim()];
+    }
+
+    // 3. Before a clear German clue / article word (when single-space collapsed)
+    const germanStartRegex = /^(.+?)\s+((?:der|die|das|ein|eine|einer|eines|einen|nicht|auch|aber|und|oder|sich|jdn\.|jdm\.|jds\.|etw\.|zu|mit|von|aus|auf|für|über|unter|nach|vor|bei|durch|gegen|ohne|um|in|an|es|er|sie|wir|ihr|ich|du)\b.+)$/i;
+    const dm = line.match(germanStartRegex);
+    if (dm && dm[1].trim().length >= 2 && dm[2].trim().length >= 2) {
+      // Avoid splitting a Latin phrase starting with short preposition like "in"
+      if (!/^\s*$/.test(dm[1]) && dm[1].trim().split(/\s+/).length <= 5) {
+        return [dm[1].trim(), dm[2].trim()];
+      }
+    }
+
+    // 4. After Latin verb/noun comma chain (e.g. "amare, amo, amavi lieben")
+    const commaChain = line.match(/^([a-zA-ZāēīōūĀĒĪŌŪ.,\s]+,\s*[a-zA-ZāēīōūĀĒĪŌŪ.]+)\s+([a-zA-ZäöüÄÖÜß(,][^,]*.*)$/);
+    if (commaChain && commaChain[1].trim().length >= 4 && commaChain[2].trim().length >= 2) {
+      return [commaChain[1].trim(), commaChain[2].trim()];
+    }
+
+    // 5. Simple 2-token fallback ("amare lieben")
+    const twoWords = line.match(/^([a-zA-ZāēīōūĀĒĪŌŪ]+)\s+([a-zA-ZäöüÄÖÜß().,/-]+)$/);
+    if (twoWords) {
+      return [twoWords[1].trim(), twoWords[2].trim()];
+    }
+
+    return ['', ''];
+  }
+
   // Vocab parser (handles printed sheets, PDF text & bulk paste)
   function parseVocabText(rawText) {
-    const lines = String(rawText || '')
-      .replace(/\r/g, '\n')
+    const cleaned = normalizeOCRText(rawText);
+    const lines = cleaned
       .split('\n')
-      .map((l) => l.trim())
+      .map((l) => l.trim().replace(/^[-–•*]\s+/, '').replace(/^\d+[.)]\s+/, ''))
       .filter((l) => l.length >= 3);
 
     const results = [];
     const seen = new Set();
 
     for (const line of lines) {
-      // Skip obvious page numbers or headers
-      if (/^(seite|lektion|unit|kapitel|\d+)\b/i.test(line) && !/[-–=;\t|]/.test(line)) continue;
-      if (/^\d+$/.test(line)) continue;
+      // Skip obvious headers, page numbers, or garbage OCR lines
+      if (/^(seite|lektion|unit|kapitel|vokabeln|wortschatz|latein|deutsch|lösung)\b/i.test(line) && !/[\t|;]/.test(line)) continue;
+      if (/^[\d\s./\-–]+$/.test(line)) continue;
+      const letterCount = (line.match(/[a-zA-ZäöüÄÖÜßāēīōūĀĒĪŌŪ]/g) || []).length;
+      if (letterCount < 3) continue;
 
-      let left = '';
-      let right = '';
-
-      if (line.includes('\t')) {
-        const parts = line.split('\t').map((p) => p.trim()).filter(Boolean);
-        if (parts.length >= 2) {
-          left = parts[0];
-          right = parts.slice(1).join(', ');
-        }
-      } else if (line.includes('|')) {
-        const parts = line.split('|').map((p) => p.trim()).filter(Boolean);
-        if (parts.length >= 2) {
-          left = parts[0];
-          right = parts.slice(1).join(', ');
-        }
-      } else if (line.includes(';')) {
-        const parts = line.split(';').map((p) => p.trim()).filter(Boolean);
-        if (parts.length >= 2) {
-          left = parts[0];
-          right = parts.slice(1).join('; ');
-        }
-      } else if (/\s+[-–—=]\s+/.test(line)) {
-        const parts = line.split(/\s+[-–—=]\s+/);
-        left = parts[0].trim();
-        right = parts.slice(1).join(' - ').trim();
-      } else if (/\s{2,}/.test(line)) {
-        const parts = line.split(/\s{2,}/).map((p) => p.trim()).filter(Boolean);
-        if (parts.length >= 2) {
-          left = parts[0];
-          right = parts.slice(1).join(', ');
-        }
-      } else if (/^([a-zA-ZāēīōūĀĒĪŌŪäöüÄÖÜß.,()]+)\s+([a-zA-ZäöüÄÖÜß.,()/\s]{2,})$/.test(line)) {
-        // Soft fallback for OCR lines where the middle gap collapsed to one space
-        const m = line.match(/^([a-zA-ZāēīōūĀĒĪŌŪ.,]+(?:\s+[a-z]{1,2}\.)?)\s+(.+)$/);
-        if (m) {
-          left = m[1].trim();
-          right = m[2].trim();
-        }
-      }
-
+      const [rawLeft, rawRight] = splitLatinGermanSmart(line);
+      const left = rawLeft.trim().replace(/^[,.;:]+|[,;:]+$/g, '').trim();
+      const right = rawRight.trim().replace(/^[,.;:]+|[,;]+$/g, '').trim();
       if (!left || !right) continue;
-      // Split optional extra info in Latin if separated by comma
+      if (left.length < 2 || right.length < 2) continue;
+
+      // Split optional extra info (Stammformen / Genitiv / Genus) after first comma
       let latin = left;
       let extra = '';
       const commaIdx = left.indexOf(',');
@@ -502,6 +540,7 @@
         extra = left.slice(commaIdx + 1).trim();
       }
 
+      if (!latin) continue;
       const key = `${latin.toLowerCase()}::${right.toLowerCase()}`;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -510,6 +549,87 @@
     }
 
     return results;
+  }
+
+  // Preprocess photo on offscreen canvas: resize, grayscale, boost contrast for sharper OCR
+  async function preprocessImageForOCR(source) {
+    const imgBitmap = source instanceof HTMLCanvasElement
+      ? source
+      : await createImageBitmap(source).catch(() => null);
+
+    if (!imgBitmap) return source;
+
+    const srcW = imgBitmap.width;
+    const srcH = imgBitmap.height;
+    // Scale to optimal OCR range (1500-2200px wide for small printed textbook text)
+    let scale = 1;
+    if (srcW < 1500) scale = Math.min(2.2, 1600 / Math.max(1, srcW));
+    else if (srcW > 2400) scale = 2200 / srcW;
+
+    const w = Math.round(srcW * scale);
+    const h = Math.round(srcH * scale);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(imgBitmap, 0, 0, w, h);
+
+    // Grayscale + gentle contrast stretch (helps shadows & glossy book paper)
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const d = imgData.data;
+    let min = 255;
+    let max = 0;
+
+    // Sample min/max luminance for adaptive stretch
+    for (let i = 0; i < d.length; i += 16) {
+      const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      if (lum < min) min = lum;
+      if (lum > max) max = lum;
+    }
+    const range = Math.max(40, max - min);
+
+    for (let i = 0; i < d.length; i += 4) {
+      const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      // Stretch contrast slightly and push background toward pure white
+      let val = ((lum - min) / range) * 255;
+      val = val > 188 ? 255 : Math.max(0, Math.min(255, (val - 128) * 1.32 + 128));
+      d[i] = val;
+      d[i + 1] = val;
+      d[i + 2] = val;
+    }
+    ctx.putImageData(imgData, 0, 0);
+    return canvas;
+  }
+
+  // Run Tesseract OCR with optimized settings for printed vocab tables
+  async function runOCR(imageSource, statusPrefix = '') {
+    await loadScript(TESSERACT_URL);
+    const processed = await preprocessImageForOCR(imageSource);
+
+    const worker = await window.Tesseract.createWorker('deu', 1, {
+      logger: (m) => {
+        if (m.status === 'recognizing text') {
+          const pct = Math.max(15, Math.round((m.progress || 0) * 100));
+          el.scanStatusText.textContent = `${statusPrefix}Erkenne Text… ${pct}%`;
+          el.scanProgressFill.style.width = `${pct}%`;
+        } else if (m.status) {
+          el.scanStatusText.textContent = `${statusPrefix}Bereite Texterkennung vor…`;
+        }
+      },
+    });
+
+    try {
+      await worker.setParameters({
+        preserve_interword_spaces: '1',
+        tessedit_pageseg_mode: '6', // Uniform block of text (preserves vocab rows!)
+      });
+      const result = await worker.recognize(processed);
+      return result?.data?.text || '';
+    } finally {
+      await worker.terminate();
+    }
   }
 
   // Import Sheet
@@ -583,56 +703,83 @@
         const pageTexts = [];
 
         for (let p = 1; p <= pdf.numPages; p++) {
-          el.scanStatusText.textContent = `Lese Seite ${p} von ${pdf.numPages}…`;
-          el.scanProgressFill.style.width = `${Math.round((p / pdf.numPages) * 90)}%`;
+          el.scanStatusText.textContent = `Lese PDF-Seite ${p} von ${pdf.numPages}…`;
+          el.scanProgressFill.style.width = `${Math.round((p / pdf.numPages) * 85)}%`;
           const page = await pdf.getPage(p);
           const content = await page.getTextContent();
 
-          // Reconstruct lines by grouping items with similar Y coordinate
-          const rows = new Map();
+          // Reconstruct lines using REAL horizontal gaps (column gap => \t, normal word gap => space)
+          const rows = [];
           content.items.forEach((it) => {
             if (!it.str || !it.str.trim()) return;
-            const y = Math.round(it.transform[5] / 6) * 6;
-            if (!rows.has(y)) rows.set(y, []);
-            rows.get(y).push({ x: it.transform[4], str: it.str.trim() });
+            const x = it.transform[4];
+            const y = it.transform[5];
+            const w = it.width || 0;
+            const h = Math.abs(it.height || it.transform[3] || 10);
+
+            let row = rows.find((r) => Math.abs(r.y - y) <= Math.max(4, h * 0.45));
+            if (!row) {
+              row = { y, h, items: [] };
+              rows.push(row);
+            }
+            row.items.push({ x, endX: x + w, h, str: it.str.trim() });
           });
 
-          const sortedY = Array.from(rows.keys()).sort((a, b) => b - a);
-          sortedY.forEach((y) => {
-            const cells = rows.get(y).sort((a, b) => a.x - b.x).map((c) => c.str);
-            pageTexts.push(cells.join('  '));
-          });
+          rows.sort((a, b) => b.y - a.y);
+
+          if (rows.length > 0) {
+            rows.forEach((row) => {
+              row.items.sort((a, b) => a.x - b.x);
+              let line = '';
+              let prevEnd = null;
+              let avgFontH = row.h || 10;
+
+              row.items.forEach((item) => {
+                if (prevEnd !== null) {
+                  const gap = item.x - prevEnd;
+                  // Real column gap is clearly larger than a normal word space
+                  if (gap > Math.max(14, avgFontH * 1.4)) {
+                    line += '\t';
+                  } else if (gap > 1.5) {
+                    line += ' ';
+                  }
+                }
+                line += item.str;
+                prevEnd = Math.max(prevEnd || 0, item.endX);
+              });
+              if (line.trim()) pageTexts.push(line.trim());
+            });
+          } else {
+            // Scanned image PDF (no embedded text) => render page to canvas & run OCR!
+            const viewport = page.getViewport({ scale: 2.0 });
+            const canvas = document.createElement('canvas');
+            canvas.width = viewport.width;
+            canvas.height = viewport.height;
+            await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+            const ocrText = await runOCR(canvas, `Seite ${p}/${pdf.numPages}: `);
+            if (ocrText.trim()) pageTexts.push(ocrText);
+          }
         }
         extractedText = pageTexts.join('\n');
       } else {
-        el.scanStatusText.textContent = 'Texterkennung (OCR) wird geladen…';
-        await loadScript(TESSERACT_URL);
+        el.scanStatusText.textContent = 'Optimiere Bild für Texterkennung…';
+        el.scanProgressFill.style.width = '12%';
+        extractedText = await runOCR(file);
+      }
 
-        const result = await window.Tesseract.recognize(file, 'deu+lat', {
-          logger: (m) => {
-            if (m.status === 'recognizing text') {
-              const pct = Math.max(15, Math.round((m.progress || 0) * 100));
-              el.scanStatusText.textContent = `Erkenne Text… ${pct}%`;
-              el.scanProgressFill.style.width = `${pct}%`;
-            } else if (m.status) {
-              el.scanStatusText.textContent = 'Bereite Texterkennung vor…';
-            }
-          },
-        });
-        extractedText = result?.data?.text || '';
+      // Always put recognized raw text into the "Liste" tab so the user can inspect/fix if needed
+      if (extractedText.trim()) {
+        el.pasteInput.value = normalizeOCRText(extractedText).trim();
       }
 
       el.scanProgressFill.style.width = '100%';
       const pairs = parseVocabText(extractedText);
 
       if (pairs.length === 0) {
-        el.scanStatusText.textContent = 'Keine Paare automatisch erkannt — du kannst Zeilen unten manuell ergänzen oder über „Liste“ einfügen.';
-        if (extractedText.trim()) {
-          el.pasteInput.value = extractedText.trim();
-        }
+        el.scanStatusText.textContent = 'Keine Paare automatisch erkannt — prüfe den erkannten Text im Tab „Liste“ oder ergänze Zeilen unten.';
         previewPairs = [{ latin: '', extra: '', german: '' }];
       } else {
-        el.scanStatusText.textContent = `Fertig! ${pairs.length} ${pairs.length === 1 ? 'Vokabel' : 'Vokabeln'} erkannt.`;
+        el.scanStatusText.textContent = `Fertig! ${pairs.length} ${pairs.length === 1 ? 'Vokabel' : 'Vokabeln'} erkannt (bitte kurz prüfen).`;
         previewPairs = pairs;
       }
       renderPreviewList();
